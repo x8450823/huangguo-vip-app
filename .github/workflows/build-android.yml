@@ -25,18 +25,22 @@ jobs:
           channel: stable
           cache: true
 
-      # 仓库 .gitignore 忽略了 gradlew / gradlew.bat / gradle-wrapper.jar，需先补齐
+      # 仓库 .gitignore 忽略了 gradlew / gradle-wrapper.jar，需先补齐。
+      # 注意：仓库目录名 huangguo-vip-app 含连字符，不是合法 Dart 包名，
+      # 直接 `flutter create .` 会报错，所以改在合法命名的临时目录生成脚手架，
+      # 只复制缺失的 wrapper 文件，不触碰现有项目文件。
       - name: Regenerate Android wrapper files
-        run: flutter create --platforms=android .
+        run: |
+          flutter create --platforms=android --no-pub "$RUNNER_TEMP/hg_scaffold"
+          cp "$RUNNER_TEMP/hg_scaffold/android/gradlew" android/gradlew
+          cp "$RUNNER_TEMP/hg_scaffold/android/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
 
       # 原仓库 distributionUrl 指向腾讯镜像，海外 runner 下载缓慢/失败，改用官方源
       - name: Switch Gradle distribution to official URL
         run: |
           sed -i 's|^distributionUrl=.*|distributionUrl=https://services.gradle.org/distributions/gradle-8.3-all.zip|' android/gradle/wrapper/gradle-wrapper.properties
           cat android/gradle/wrapper/gradle-wrapper.properties
-
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
 
       - name: Install dependencies
         run: flutter pub get
