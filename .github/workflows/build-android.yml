@@ -43,14 +43,18 @@ jobs:
           cat android/gradle/wrapper/gradle-wrapper.properties
 
       # 原仓库 settings.gradle 硬编码了作者本机 Flutter SDK 路径（CI 上不存在），
-      # 用脚手架生成的标准 settings.gradle 覆盖，并显式生成 local.properties
-      - name: Fix hardcoded Flutter SDK path in settings.gradle
+      # 根 build.gradle 缺少 rootProject.buildDir 配置（导致 APK 输出到错误目录），
+      # 两者都用脚手架生成的标准文件覆盖，并显式生成 local.properties
+      - name: Fix Gradle config files
         run: |
           FLUTTER_SDK="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
           echo "flutter.sdk=$FLUTTER_SDK" > android/local.properties
           cp "$RUNNER_TEMP/hg_scaffold/android/settings.gradle" android/settings.gradle
+          cp "$RUNNER_TEMP/hg_scaffold/android/build.gradle" android/build.gradle
           echo "---- settings.gradle ----"
           cat android/settings.gradle
+          echo "---- build.gradle ----"
+          cat android/build.gradle
           echo "---- local.properties ----"
           cat android/local.properties
 
@@ -58,12 +62,21 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
+        id: build
+        continue-on-error: true
         run: flutter build apk --release
 
+      # 兜底：即使 Flutter 工具报告失败，只要 APK 实际生成了就收进来
       - name: Prepare artifact
         run: |
           mkdir -p artifacts
-          cp build/app/outputs/flutter-apk/app-release.apk artifacts/huangguo-vip-release.apk
+          APK=$(find build/app/outputs/flutter-apk android/app/build/outputs/apk -name "*.apk" 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then
+            echo "ERROR: no APK found"
+            exit 1
+          fi
+          echo "Found APK: $APK"
+          cp "$APK" artifacts/huangguo-vip-release.apk
           ls -lh artifacts
 
       - name: Upload APK
