@@ -42,6 +42,18 @@ jobs:
           sed -i 's|^distributionUrl=.*|distributionUrl=https://services.gradle.org/distributions/gradle-8.3-all.zip|' android/gradle/wrapper/gradle-wrapper.properties
           cat android/gradle/wrapper/gradle-wrapper.properties
 
+      # 原仓库 settings.gradle 硬编码了作者本机 Flutter SDK 路径（CI 上不存在），
+      # 用脚手架生成的标准 settings.gradle 覆盖，并显式生成 local.properties
+      - name: Fix hardcoded Flutter SDK path in settings.gradle
+        run: |
+          FLUTTER_SDK="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
+          echo "flutter.sdk=$FLUTTER_SDK" > android/local.properties
+          cp "$RUNNER_TEMP/hg_scaffold/android/settings.gradle" android/settings.gradle
+          echo "---- settings.gradle ----"
+          cat android/settings.gradle
+          echo "---- local.properties ----"
+          cat android/local.properties
+
       - name: Install dependencies
         run: flutter pub get
 
